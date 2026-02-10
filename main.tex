@@ -75,6 +75,15 @@ Given $p_0$, for any $\gamma \in (L,U)$ define
   = \mathbbm{1}\{\gamma < 0\}
     + \frac{p_0 - \mathbbm{1}\{\gamma < 0\}}{g(\gamma)}.
 \]
+Equivalently, for $\gamma\neq 0$,
+\[
+  p(\gamma)
+  =
+  \begin{cases}
+    \dfrac{p_0}{g(\gamma)}, & \gamma>0, \\[8pt]
+    1 - \dfrac{1-p_0}{g(\gamma)}, & \gamma<0.
+  \end{cases}
+\]
 Let $p(\gamma) := p(\gamma,p_0)$ for brevity. Set the GAL-related constants
 \begin{align*}
   A(\gamma)
@@ -84,20 +93,38 @@ Let $p(\gamma) := p(\gamma,p_0)$ for brevity. Set the GAL-related constants
   C(\gamma)
   &= \big(\mathbbm{1}\{\gamma > 0\} - p(\gamma)\big)^{-1}.
 \end{align*}
+Equivalently, for $\gamma\neq 0$,
+\[
+  C(\gamma)
+  =
+  \begin{cases}
+    \big(1-p(\gamma)\big)^{-1}, & \gamma>0, \\[6pt]
+    -\,p(\gamma)^{-1}, & \gamma<0.
+  \end{cases}
+\]
+Because of the indicator terms and the absolute value $|\gamma|$ in later
+expressions, mappings involving $(p,A,B,C)$ are piecewise smooth on
+$(L,0)$ and $(0,U)$ and generally non-smooth at $\gamma=0$.
 
 \subsection{Latent Variable Representation}
+\label{sec:latent-rep}
 
 Let $\sigma > 0$ denote a scale parameter.
 
 For each $i = 1,\dots,n$ introduce latent variables:
 \begin{itemize}
-  \item $s_i \sim N^+(0,1)$, i.e.\ a standard normal truncated to $(0,\infty)$;
+  \item $s_i \sim N^+(0,1)$, i.e.\ a standard normal truncated to $(0,\infty)$,
+  with density
+  \[
+    f_S(s_i) = \sqrt{\frac{2}{\pi}}\exp\!\left(-\frac{s_i^2}{2}\right)\mathbbm{1}(s_i>0);
+  \]
   \item $v_i \mid \sigma \sim \mathrm{Exp}(\text{mean} = \sigma)$, i.e.\ with density
   \[
     f_V(v_i \mid \sigma)
     = \frac{1}{\sigma}\exp\!\left(-\frac{v_i}{\sigma}\right)\mathbbm{1}(v_i>0).
   \]
 \end{itemize}
+In the joint-kernel and ELBO derivations below we work up to additive/multiplicative constants, so constant normalizing factors in $f_S$ are omitted where not needed.
 Collect the latent vectors as $\bm{s} = (s_1,\dots,s_n)^\top$ and
 $\bm{v} = (v_1,\dots,v_n)^\top$.
 
@@ -205,7 +232,7 @@ The joint density of $(\bm{\theta},\bm{y})$ (up to a normalizing constant) is
 
 This section derives the full conditional distributions needed for a
 Gibbs / Metropolis-within-Gibbs sampler under the latent-variable
-representation of Section~2.2.
+representation of Section~\ref{sec:latent-rep}.
 Throughout, define the shorthand (for fixed $\gamma$)
 \[
   A := A(\gamma),\qquad B := B(\gamma),\qquad D := C(\gamma)\,|\gamma|,
@@ -373,29 +400,38 @@ $D(\gamma)=C(\gamma)|\gamma|$.
 Condition on $(\bm{\beta},\sigma,\bm{v},\bm{s},\bm{y})$.
 Up to a proportionality constant, the $\gamma$-kernel is
 \begin{equation}
-  p(\gamma\mid\sigma,\bm{\beta},\bm{v},\bm{s},\bm{y})
-  \ \propto\
-  \pi(\gamma)\,\mathbbm{1}(L<\gamma<U)\,[B(\gamma)]^{-n/2}\,
-  \exp\!\left\{
-    \sum_{i=1}^n \frac{D(\gamma)}{B(\gamma)}\frac{s_i\,t_i(\gamma)}{v_i}
-    -\frac{1}{2\sigma}\sum_{i=1}^n\frac{t_i(\gamma)^2}{B(\gamma)\,v_i}
-    -\frac{\sigma}{2}\sum_{i=1}^n\frac{D(\gamma)^2}{B(\gamma)}\frac{s_i^2}{v_i}
-  \right\}.
+  \begin{aligned}
+    p(\gamma\mid\sigma,\bm{\beta},\bm{v},\bm{s},\bm{y})
+    &\ \propto\
+    \pi(\gamma)\,\mathbbm{1}(L<\gamma<U)\,[B(\gamma)]^{-n/2} \\
+    &\quad\times
+    \exp\!\left\{
+      \sum_{i=1}^n \frac{D(\gamma)}{B(\gamma)}\frac{s_i\,t_i(\gamma)}{v_i}
+      -\frac{1}{2\sigma}\sum_{i=1}^n\frac{t_i(\gamma)^2}{B(\gamma)\,v_i}
+      -\frac{\sigma}{2}\sum_{i=1}^n\frac{D(\gamma)^2}{B(\gamma)}\frac{s_i^2}{v_i}
+    \right\}.
+  \end{aligned}
   \label{eq:gibbs-gamma-kernel}
 \end{equation}
 This conditional is non-standard because $\gamma$ enters nonlinearly through
-$A(\gamma)$, $B(\gamma)$, $C(\gamma)$ and $D(\gamma)=C(\gamma)|\gamma|$.
+$A(\gamma)$, $B(\gamma)$, $C(\gamma)$, and through
+$D(\gamma)=C(\gamma)|\gamma|$.
 Hence $\gamma$ is updated via Metropolis--Hastings (or slice sampling).
 
 \paragraph{Remark (joint conditional of $(\sigma,\gamma)$).}
-Combining \eqref{eq:gibbs-sigma-gig} and \eqref{eq:gibbs-gamma-kernel}, the
-joint kernel $p(\sigma,\gamma\mid\bm{\beta},\bm{v},\bm{s},\bm{y})$ equals
+Combining \eqref{eq:gibbs-sigma-gig} and \eqref{eq:gibbs-gamma-kernel},
+the joint conditional kernel equals
 \[
-  \pi(\gamma)\mathbbm{1}(L<\gamma<U)\,[B(\gamma)]^{-n/2}\,
-  \sigma^{-(a_\sigma+1+3n/2)}\,
-  \exp\!\left\{-\frac{1}{2}\Big(\frac{c(\gamma)}{\sigma}+d(\gamma)\sigma\Big)\right\}
-  \times
-  \exp\!\left\{\sum_{i=1}^n \frac{D(\gamma)}{B(\gamma)}\frac{s_i\,t_i(\gamma)}{v_i}\right\}.
+  \begin{aligned}
+    p(\sigma,\gamma\mid\bm{\beta},\bm{v},\bm{s},\bm{y})
+    &\propto
+    \pi(\gamma)\mathbbm{1}(L<\gamma<U)\,[B(\gamma)]^{-n/2}\,
+    \sigma^{-(a_\sigma+1+3n/2)} \\
+    &\quad\times
+    \exp\!\left\{-\frac{1}{2}\Big(\frac{c(\gamma)}{\sigma}+d(\gamma)\sigma\Big)\right\}
+    \exp\!\left\{\sum_{i=1}^n
+      \frac{D(\gamma)}{B(\gamma)}\frac{s_i\,t_i(\gamma)}{v_i}\right\}.
+  \end{aligned}
 \]
 The last exponential depends on $\gamma$ but not on $\sigma$.
 
@@ -622,20 +658,26 @@ and
     - \Xi_3
   \equiv \eta_i.
 \]
+Let
+\[
+  \bm{\kappa} := (\kappa_1,\dots,\kappa_n)^\top,
+  \qquad
+  \bm{\eta} := (\eta_1,\dots,\eta_n)^\top.
+\]
 
 The updated mean and covariance are
 \begin{align}
   \bm{\Sigma}_\beta
   &= \Big(
       \bm{\Sigma}_0^{-1}
-      + \sum_{i=1}^n \kappa_i\,\bm{x}_i\bm{x}_i^\top
+      + \bm{X}^\top \mathrm{diag}(\bm{\kappa})\,\bm{X}
     \Big)^{-1},
   \label{eq:vb-beta-sigma} \\[3pt]
   \bm{m}_\beta
   &= \bm{\Sigma}_\beta
      \left(
        \bm{\Sigma}_0^{-1}\bm{m}_0
-       + \sum_{i=1}^n \eta_i\,\bm{x}_i
+       + \bm{X}^\top\bm{\eta}
      \right).
   \label{eq:vb-beta-mean}
 \end{align}
@@ -896,16 +938,20 @@ The pieces are:
   \]
 \end{itemize}
 
-After taking expectations and some algebra (mirroring the Gibbs full conditional derivation), we obtain, up to a normalizing constant,
+After taking expectations and some algebra (mirroring the Gibbs full conditional
+derivation), we obtain, up to a normalizing constant,
 \begin{equation}
-  \log q_{\sigma,\gamma}^\star(\sigma,\gamma)
-  =
-  \log\pi(\gamma) + \log\mathbbm{1}(L<\gamma<U)
-  -\frac{n}{2}\log B(\gamma)
-  -\big(a_\sigma+1+\tfrac{3n}{2}\big)\log\sigma
-  -\frac{1}{2}\left(\frac{\bar{c}(\gamma)}{\sigma}
-                    + \bar{d}(\gamma)\sigma\right)
-  + \bar{e}(\gamma),
+  \begin{aligned}
+    \log q_{\sigma,\gamma}^\star(\sigma,\gamma)
+    &=
+    \log\pi(\gamma) + \log\mathbbm{1}(L<\gamma<U)
+    -\frac{n}{2}\log B(\gamma) \\
+    &\quad
+    -\big(a_\sigma+1+\tfrac{3n}{2}\big)\log\sigma
+    -\frac{1}{2}\left(\frac{\bar{c}(\gamma)}{\sigma}
+                      + \bar{d}(\gamma)\sigma\right)
+    + \bar{e}(\gamma).
+  \end{aligned}
   \label{eq:vb-sigmagamma-log}
 \end{equation}
 for $\sigma>0$ and $\gamma \in (L,U)$, where
@@ -1052,16 +1098,17 @@ For later derivatives it is useful to rewrite
 $\bar{c}(\gamma)$, $\bar{d}(\gamma)$ and $\bar{e}(\gamma)$ in terms of
 quantities that depend only on the conjugate variational factors.
 
-For each $i=1,\dots,n$, define the constants
+By mean-field independence and the moments already defined above, for each
+$i=1,\dots,n$ set
 \[
   K_{i0}
-  := \E\Big[\tfrac{(y_i - \bm{x}_i^\top\bm{\beta})^2}{v_i}\Big],
+  := R_i^2\,m_{v_i}^{(-1)},
   \quad
   K_{i1}
-  := \E\big[y_i - \bm{x}_i^\top\bm{\beta}\big],
+  := y_i - \bm{x}_i^\top\bm{m}_\beta,
   \quad
   K_{i2}
-  := \E[v_i],
+  := m_{v_i},
 \]
 and
 \[
@@ -1071,9 +1118,8 @@ and
 \]
 and
 \[
-  C_0 := 2b_\sigma + 2\sum_{i=1}^n m_{v_i},
+  C_0 := 2b_\sigma + 2\sum_{i=1}^n m_{v_i}.
 \]
-where expectations are with respect to the current factors $q_\beta$, $q_{v_i}$ and $q_{s_i}$, and $m_{v_i}=\E[v_i]$.
 Using
 \[
   \frac{(y_i - \bm{x}_i^\top\bm{\beta} - A(\gamma)v_i)^2}{v_i}
@@ -1099,6 +1145,9 @@ we obtain the equivalent representations
 
 \subsubsection*{Gradient and Hessian in transformed space}
 
+Unless explicitly stated otherwise, derivatives with respect to $\gamma$ are
+taken on the open subdomains $(L,0)$ and $(0,U)$, i.e.\ for $\gamma\neq 0$.
+
 Differentiating \eqref{eq:f-rho-xi} with respect to $\rho$ while holding $\gamma$ fixed gives
 \begin{equation}
   \frac{\partial f}{\partial \rho}
@@ -1115,7 +1164,7 @@ In particular, $\partial^2 f/\partial\rho^2<0$ whenever $\bar{c}(\gamma),\bar{d}
 
 For derivatives with respect to $\xi$, it is convenient to define
 \begin{equation}
-  D(\gamma;\rho)
+  \mathcal{D}(\gamma;\rho)
   := \log\pi(\gamma)
      - \frac{n}{2}\log B(\gamma)
      - \frac{1}{2}\Big(\bar{c}(\gamma)e^{-\rho}
@@ -1126,20 +1175,20 @@ For derivatives with respect to $\xi$, it is convenient to define
 so that
 \[
   f(\rho,\xi)
-  = D(\gamma;\rho) - (\alpha-1)\rho + \log h'(\xi) + \text{const},
+  = \mathcal{D}(\gamma;\rho) - (\alpha-1)\rho + \log h'(\xi) + \text{const},
   \qquad \gamma = h(\xi).
 \]
 By the chain rule,
 \begin{equation}
   \frac{\partial f}{\partial \xi}
-  = h'(\xi)\,D'(\gamma;\rho)
+  = h'(\xi)\,\mathcal{D}'(\gamma;\rho)
     + \frac{h''(\xi)}{h'(\xi)},
   \label{eq:f-xi-first}
 \end{equation}
 where
 \begin{equation}
-  D'(\gamma;\rho)
-  = \frac{\partial D}{\partial\gamma}
+  \mathcal{D}'(\gamma;\rho)
+  = \frac{\partial \mathcal{D}}{\partial\gamma}
   = \frac{\pi'(\gamma)}{\pi(\gamma)}
     - \frac{n}{2}\frac{B'(\gamma)}{B(\gamma)}
     - \frac{1}{2}\big(\bar{c}'(\gamma)e^{-\rho}
@@ -1214,15 +1263,15 @@ The mixed second derivative is
 while the pure second derivative in $\xi$ can be written in the generic form
 \begin{equation}
   \frac{\partial^2 f}{\partial\xi^2}
-  = D''(\gamma;\rho)\big(h'(\xi)\big)^2
-    + D'(\gamma;\rho)h''(\xi)
+  = \mathcal{D}''(\gamma;\rho)\big(h'(\xi)\big)^2
+    + \mathcal{D}'(\gamma;\rho)h''(\xi)
     + \frac{h'''(\xi)h'(\xi) - \big(h''(\xi)\big)^2}{\big(h'(\xi)\big)^2},
   \label{eq:f-xi-xi}
 \end{equation}
-where $D''(\gamma;\rho)=\partial^2 D/\partial\gamma^2$ involves
+where $\mathcal{D}''(\gamma;\rho)=\partial^2 \mathcal{D}/\partial\gamma^2$ involves
 $\pi''(\gamma)$, $B''(\gamma)$ and second derivatives of
 $\bar{c}(\gamma)$, $\bar{d}(\gamma)$ and $\bar{e}(\gamma)$.
-In practice, $D''(\gamma;\rho)$ can be evaluated either analytically by differentiating \eqref{eq:D-prime} or numerically.
+In practice, $\mathcal{D}''(\gamma;\rho)$ can be evaluated either analytically by differentiating \eqref{eq:D-prime} or numerically.
 
 For the logistic mapping $h(\xi)$ one has
 \[
@@ -1268,7 +1317,8 @@ The derivative $g'(\gamma)$ is piecewise:
     = 2e^{\gamma^2/2}\big[\phi(\gamma) + \gamma\Phi(\gamma)\big],
   \]
 \end{itemize}
-where $\phi$ is the standard normal pdf.
+where
+$\phi(z) = (2\pi)^{-1/2}\exp(-z^2/2)$ is the standard normal pdf.
 Then, for $\gamma>0$,
 \[
   p'(\gamma) = -\frac{p_0 g'(\gamma)}{g(\gamma)^2},
@@ -1300,20 +1350,34 @@ and, on each side of $0$ where the indicator $\mathbbm{1}\{\gamma>0\}$ is consta
 
 \subsubsection*{Laplace and Delta steps}
 
-At a given CAVI iteration, treat all quantities involving $q_\beta$, $q_{v_i}$ and $q_{s_i}$ (such as $K_{i0},K_{i1},K_{i2},H_i,J_i,S_s$ and the moments of $v_i$ and $s_i$) as fixed.
+At a given CAVI iteration, treat all quantities involving
+$q_\beta$, $q_{v_i}$ and $q_{s_i}$ as fixed.
+This includes $K_{i0},K_{i1},K_{i2},H_i,J_i,S_s$ and the moments of
+$v_i$ and $s_i$.
 
 \begin{enumerate}[(i)]
   \item \emph{Laplace step in $(\rho,\xi)$.}
-  Use $f(\rho,\xi)$ in \eqref{eq:f-rho-xi} and its gradient and Hessian from
-  \eqref{eq:f-rho-derivs}, \eqref{eq:f-xi-first}, \eqref{eq:f-rho-xi-mixed}, \eqref{eq:f-xi-xi} to run Newton iterations
+  Let $\xi_0$ satisfy $h(\xi_0)=0$ (equivalently
+  $\xi_0=\log(-L/U)$). Because the target is piecewise smooth in $\gamma$,
+  maximize $f(\rho,\xi)$ separately on
+  $\Xi_-:=\{\xi:\,h(\xi)\in(L,0)\}$ and
+  $\Xi_+:=\{\xi:\,h(\xi)\in(0,U)\}$.
+  On each side, use Newton iterations with derivatives from
+  \eqref{eq:f-rho-derivs}, \eqref{eq:f-xi-first},
+  \eqref{eq:f-rho-xi-mixed}, \eqref{eq:f-xi-xi}:
   \[
     \bm{\eta}^{(k+1)}
     = \bm{\eta}^{(k)} - \big[\nabla^2 f(\bm{\eta}^{(k)})\big]^{-1}
                           \nabla f(\bm{\eta}^{(k)}),
     \qquad
-    \bm{\eta}^{(k)} = (\rho^{(k)},\xi^{(k)})^\top,
+    \bm{\eta}^{(k)} = (\rho^{(k)},\xi^{(k)})^\top.
   \]
-  until convergence to $\hat{\bm{\eta}}=(\hat{\rho},\hat{\xi})^\top$.
+  This gives candidate modes
+  $\hat{\bm{\eta}}_-=(\hat{\rho}_-,\hat{\xi}_-)^\top$ and
+  $\hat{\bm{\eta}}_+=(\hat{\rho}_+,\hat{\xi}_+)^\top$.
+  Select the final mode as the candidate with larger objective value $f$.
+  If iterates approach $\xi_0$, use one-sided derivatives with respect to
+  $\gamma$ from the corresponding side.
   Then set
   \[
     \bm{\Sigma}_\eta = -\big[\nabla^2 f(\hat{\bm{\eta}})\big]^{-1},
@@ -1326,22 +1390,22 @@ At a given CAVI iteration, treat all quantities involving $q_\beta$, $q_{v_i}$ a
 
   \item \emph{Delta step for expectations.}
   Expectations of smooth functions
-  $g(\sigma,\gamma)$ needed in the conjugate updates (e.g.,
+  $\psi(\sigma,\gamma)$ needed in the conjugate updates (e.g.,
   $\E[1/(\sigma B(\gamma))]$,
   $\E[C(\gamma)|\gamma|/B(\gamma)]$ or
   $\E[A(\gamma)^2/(\sigma B(\gamma))]$)
   are approximated by applying the second-order Delta method under the Gaussian
   approximation in $(\rho,\xi)$.
-  Writing $g^\ast(\rho,\xi) := g(e^\rho,h(\xi))$,
+  Writing $\psi^\ast(\rho,\xi) := \psi(e^\rho,h(\xi))$,
   \[
-    \E[g(\sigma,\gamma)]
-    \approx g^\ast(\hat{\rho},\hat{\xi})
+    \E[\psi(\sigma,\gamma)]
+    \approx \psi^\ast(\hat{\rho},\hat{\xi})
            + \frac{1}{2}\,\mathrm{tr}\Big(
-               \nabla^2_{\bm{\eta}} g^\ast(\hat{\bm{\eta}})\,
+               \nabla^2_{\bm{\eta}} \psi^\ast(\hat{\bm{\eta}})\,
                \bm{\Sigma}_\eta
              \Big),
   \]
-  where $\nabla^2_{\bm{\eta}} g^\ast$ is the Hessian of $g^\ast$ with respect to $(\rho,\xi)$, computable analytically via the chain rule and the derivative building blocks above.
+  where $\nabla^2_{\bm{\eta}} \psi^\ast$ is the Hessian of $\psi^\ast$ with respect to $(\rho,\xi)$, computable analytically via the chain rule and the derivative building blocks above.
 \end{enumerate}
 This Laplace--Delta approximation provides a closed-form, two-dimensional Gaussian proxy for $q_{\sigma,\gamma}$ and consistent approximate moments for use in the remaining CAVI updates.
 
@@ -1393,11 +1457,17 @@ where
      + \sum_{i=1}^n \mathcal{H}_{s_i},
   \label{eq:H-def}
 \end{align}
-with
-$\mathcal{H}_\beta = -\E_q[\log q_\beta(\bm{\beta})]$,
-$\mathcal{H}_{v_i} = -\E_q[\log q_{v_i}(v_i)]$,
-$\mathcal{H}_{s_i} = -\E_q[\log q_{s_i}(s_i)]$, and
-$\mathcal{H}_{\sigma,\gamma} = -\E_q[\log q_{\sigma,\gamma}(\sigma,\gamma)]$.
+with component entropies
+\begin{align*}
+  \mathcal{H}_\beta
+  &= -\E_q[\log q_\beta(\bm{\beta})], \\
+  \mathcal{H}_{v_i}
+  &= -\E_q[\log q_{v_i}(v_i)], \\
+  \mathcal{H}_{s_i}
+  &= -\E_q[\log q_{s_i}(s_i)], \\
+  \mathcal{H}_{\sigma,\gamma}
+  &= -\E_q[\log q_{\sigma,\gamma}(\sigma,\gamma)].
+\end{align*}
 
 In what follows we express each term in~\eqref{eq:Llik-def}--\eqref{eq:H-def} in terms of the variational parameters and the moment summaries already used in the CAVI updates:
 \[
@@ -1526,7 +1596,7 @@ All expectations involving only $\bm{\beta}$, $\bm{v}$, or $\bm{s}$ are availabl
 from the corresponding variational parameters. Expectations of
 $\log\sigma$, $1/\sigma$ and functions of $\gamma$ are again treated via the
 Laplace--Delta approximation applied to
-$g^\ast(\rho,\xi)=g(e^\rho,h(\xi))$.
+$\psi^\ast(\rho,\xi)=\psi(e^\rho,h(\xi))$.
 
 \subsection{Entropy terms for conjugate factors}
 
@@ -1674,29 +1744,29 @@ The entropy of the Gaussian approximation is
   = \frac{1}{2}\log\Big((2\pi e)^2\det\bm{\Sigma}_\eta\Big),
 \]
 while the second term in~\eqref{eq:H-sigmagamma} is an expectation of a smooth
-function $g^\ast(\rho,\xi)=\rho+\log h'(\xi)$ under
+function $\psi^\ast(\rho,\xi)=\rho+\log h'(\xi)$ under
 $\N(\hat{\bm{\eta}},\bm{\Sigma}_\eta)$, and is thus approximated by the same
 second-order Delta method used for the other functions of $(\sigma,\gamma)$:
 \[
-  \E_{q_{\rho,\xi}}[g^\ast(\rho,\xi)]
-  \approx g^\ast(\hat{\bm{\eta}})
+  \E_{q_{\rho,\xi}}[\psi^\ast(\rho,\xi)]
+  \approx \psi^\ast(\hat{\bm{\eta}})
          + \frac{1}{2}\,\mathrm{tr}\Big(
-             \nabla^2_{\bm{\eta}} g^\ast(\hat{\bm{\eta}})\,
+             \nabla^2_{\bm{\eta}} \psi^\ast(\hat{\bm{\eta}})\,
              \bm{\Sigma}_\eta
            \Big).
 \]
 
 Finally, any expectation in~\eqref{eq:Llik-expanded}--\eqref{eq:Lprior-sigma}
 that involves $(\sigma,\gamma)$ only through a smooth function
-$g(\sigma,\gamma)$ is evaluated as
+$\psi(\sigma,\gamma)$ is evaluated as
 \[
-  \E_q[g(\sigma,\gamma)]
-  = \E_{q_{\rho,\xi}}\big[g^\ast(\rho,\xi)\big],
+  \E_q[\psi(\sigma,\gamma)]
+  = \E_{q_{\rho,\xi}}\big[\psi^\ast(\rho,\xi)\big],
   \qquad
-  g^\ast(\rho,\xi) := g\big(e^\rho,h(\xi)\big),
+  \psi^\ast(\rho,\xi) := \psi\big(e^\rho,h(\xi)\big),
 \]
 using the same Laplace--Delta approximation. In particular, this applies to
-$g(\sigma,\gamma)=\log\sigma$, $1/\sigma$, $\log B(\gamma)$,
+$\psi(\sigma,\gamma)=\log\sigma$, $1/\sigma$, $\log B(\gamma)$,
 $1/(\sigma B(\gamma))$, $A(\gamma)/(\sigma B(\gamma))$, and
 $C(\gamma)|\gamma|/B(\gamma)$.
 
@@ -1724,9 +1794,10 @@ In summary, a single evaluation of $\mathcal{L}(q)$ proceeds as follows:
 \end{enumerate}
 The resulting $\mathcal{L}(q)$ is an approximate ELBO (up to an additive
 constant independent of $q$) and is used as a global stopping criterion for the
-CAVI scheme in Section~\ref{sec:LD-sigmagamma}.
+CAVI scheme in Section~\ref{sec:cavi}.
 
 \section{Compact CAVI Algorithm}
+\label{sec:cavi}
 
 For clarity, we summarize the coordinate-ascent variational inference scheme.
 Let $\bm{\lambda}$ denote the collection of variational parameters:
