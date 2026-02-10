@@ -3,7 +3,7 @@
 \usepackage[margin=1in]{geometry}
 \usepackage{amsmath,amssymb,amsthm,bm,mathtools}
 \usepackage{enumerate}
-\usepackage{bbm}
+\IfFileExists{bbm.sty}{\usepackage{bbm}}{\newcommand{\mathbbm}[1]{\mathbb{##1}}}
 
 \newcommand{\R}{\mathbb{R}}
 \newcommand{\E}{\mathbb{E}}
@@ -198,6 +198,340 @@ The joint density of $(\bm{\theta},\bm{y})$ (up to a normalizing constant) is
            e^{-s_i^2/2}\mathbbm{1}(s_i>0)
   \Bigg].
 \end{align*}
+
+
+\section{Gibbs Full Conditionals (Posterior Conditionals)}
+\label{sec:gibbs-full-conditionals}
+
+This section derives the full conditional distributions needed for a
+Gibbs / Metropolis-within-Gibbs sampler under the latent-variable
+representation of Section~2.2.
+Throughout, define the shorthand (for fixed $\gamma$)
+\[
+  A := A(\gamma),\qquad B := B(\gamma),\qquad D := C(\gamma)\,|\gamma|,
+\]
+and, for each $i$,
+\[
+  t_i := y_i - \bm{x}_i^\top\bm{\beta} - A v_i,
+  \qquad
+  r_i := y_i - \bm{x}_i^\top\bm{\beta} - \sigma D s_i.
+\]
+
+\subsection{Full conditional for $\bm{\beta}$}
+
+Conditioning on $(\sigma,\gamma,\bm{v},\bm{s},\bm{y})$, the likelihood is Gaussian with
+\[
+  y_i \mid \bm{\beta},\sigma,\gamma,v_i,s_i
+  \sim \N\!\big(\bm{x}_i^\top\bm{\beta} + \sigma D s_i + A v_i,\ \sigma B v_i\big).
+\]
+Define the pseudo-response
+\[
+  y_i^\star := y_i - \sigma D s_i - A v_i,
+  \qquad
+  w_i := \frac{1}{\sigma B v_i},
+\]
+and let $\bm{W} := \mathrm{diag}(w_1,\dots,w_n)$ and
+$\bm{y}^\star := (y_1^\star,\dots,y_n^\star)^\top$.
+Combining with the Gaussian prior
+$\bm{\beta}\sim\N(\bm{m}_0,\bm{\Sigma}_0)$ yields
+\begin{equation}
+  \bm{\beta}\mid(\sigma,\gamma,\bm{v},\bm{s},\bm{y})
+  \sim \N(\bm{m}_{\beta\mid\cdot},\bm{\Sigma}_{\beta\mid\cdot}),
+\end{equation}
+with
+\begin{align}
+  \bm{\Sigma}_{\beta\mid\cdot}
+  &= \Big(\bm{\Sigma}_0^{-1} + \bm{X}^\top \bm{W}\bm{X}\Big)^{-1},
+  \label{eq:gibbs-beta-cov}\\
+  \bm{m}_{\beta\mid\cdot}
+  &= \bm{\Sigma}_{\beta\mid\cdot}
+     \Big(\bm{\Sigma}_0^{-1}\bm{m}_0 + \bm{X}^\top \bm{W}\bm{y}^\star\Big).
+  \label{eq:gibbs-beta-mean}
+\end{align}
+
+\subsection{Full conditional for $s_i$}
+
+Fix $i$ and condition on $(\bm{\beta},\sigma,\gamma,v_i,\bm{y})$.
+Using $s_i\sim N^+(0,1)$ and the Gaussian likelihood, the $s_i$-dependent kernel is
+\[
+  p(s_i\mid\cdot)\ \propto\
+  \exp\!\left(-\frac{1}{2}s_i^2\right)\,
+  \exp\!\left\{-\frac{(t_i-\sigma D s_i)^2}{2\sigma B v_i}\right\}\,
+  \mathbbm{1}(s_i>0).
+\]
+Expanding the square,
+\[
+  \frac{(t_i-\sigma D s_i)^2}{2\sigma B v_i}
+  = \frac{t_i^2}{2\sigma B v_i}
+    - \frac{D\,t_i}{B v_i}\,s_i
+    + \frac{\sigma D^2}{2B v_i}\,s_i^2,
+\]
+so (up to constants in $s_i$),
+\[
+  \log p(s_i\mid\cdot)
+  = -\frac{1}{2}\Big( a_i\,s_i^2 - 2 b_i\,s_i\Big) + \text{const},
+  \qquad s_i>0,
+\]
+where
+\begin{equation}
+  a_i = 1 + \frac{\sigma D^2}{B v_i}
+      = 1 + \frac{\sigma\,C(\gamma)^2\gamma^2}{B(\gamma)\,v_i},
+  \qquad
+  b_i = \frac{D\,t_i}{B v_i}
+      = \frac{C(\gamma)|\gamma|}{B(\gamma)\,v_i}\,
+        \big(y_i - \bm{x}_i^\top\bm{\beta} - A(\gamma)v_i\big).
+  \label{eq:gibbs-si-ab}
+\end{equation}
+Therefore,
+\begin{equation}
+  s_i\mid(\bm{\beta},\sigma,\gamma,v_i,\bm{y})
+  \sim \N(\mu_{s_i\mid\cdot},\tau_{s_i\mid\cdot}^2)\ \text{truncated to }(0,\infty),
+  \qquad
+  \tau_{s_i\mid\cdot}^2 = \frac{1}{a_i},\ \ \mu_{s_i\mid\cdot}=\frac{b_i}{a_i}.
+  \label{eq:gibbs-si-tn}
+\end{equation}
+
+\subsection{Full conditional for $v_i$}
+
+Fix $i$ and condition on $(\bm{\beta},\sigma,\gamma,s_i,\bm{y})$.
+From the joint kernel, collecting all $v_i$-dependent terms gives
+\[
+  p(v_i\mid\cdot)\ \propto\
+  v_i^{-1/2}\,
+  \exp\!\left\{
+    -\frac{r_i^2}{2\sigma B}\frac{1}{v_i}
+    -\frac{1}{2}\left(\frac{A^2}{\sigma B}+\frac{2}{\sigma}\right)v_i
+  \right\}\,\mathbbm{1}(v_i>0),
+\]
+where $r_i = y_i - \bm{x}_i^\top\bm{\beta} - \sigma D s_i$.
+This is a generalized inverse Gaussian:
+\begin{equation}
+  v_i \mid (\bm{\beta},\sigma,\gamma,s_i,\bm{y})
+  \sim \GIG\!\left(\nu=\tfrac{1}{2},\ a_i^{(v)},\ b_i^{(v)}\right),
+  \label{eq:gibbs-vi-gig}
+\end{equation}
+with
+\begin{equation}
+  a_i^{(v)} = \frac{r_i^2}{\sigma B(\gamma)},
+  \qquad
+  b_i^{(v)} = \frac{A(\gamma)^2}{\sigma B(\gamma)} + \frac{2}{\sigma}.
+  \label{eq:gibbs-vi-ab}
+\end{equation}
+
+\subsection{Full conditional for $\sigma$ (closed form given $\gamma$)}
+
+Condition on $(\bm{\beta},\gamma,\bm{v},\bm{s},\bm{y})$.
+Collecting all $\sigma$-dependent terms yields
+\[
+  p(\sigma\mid\gamma,\cdot)
+  \propto
+  \sigma^{-(a_\sigma+1)}e^{-b_\sigma/\sigma}
+  \prod_{i=1}^n
+  \left[
+    \sigma^{-1/2}\exp\!\left\{-\frac{(t_i-\sigma D s_i)^2}{2\sigma B v_i}\right\}
+    \cdot \sigma^{-1}\exp\!\left(-\frac{v_i}{\sigma}\right)
+  \right].
+\]
+The power of $\sigma$ is $\sigma^{-(a_\sigma+1+3n/2)}$.
+Expanding as in the $s_i$ case,
+\[
+  -\frac{(t_i-\sigma D s_i)^2}{2\sigma B v_i}
+  = -\frac{t_i^2}{2\sigma B v_i}
+    + \frac{D\,t_i}{B v_i}s_i
+    - \frac{\sigma D^2}{2B v_i}s_i^2.
+\]
+The middle term does not depend on $\sigma$ and can be absorbed into the
+$\gamma$-dependent factor. The remaining $\sigma$-kernel is of GIG form:
+\begin{equation}
+  \sigma \mid (\gamma,\bm{\beta},\bm{v},\bm{s},\bm{y})
+  \sim \GIG\!\left(\nu_\sigma,\ c(\gamma),\ d(\gamma)\right),
+  \label{eq:gibbs-sigma-gig}
+\end{equation}
+where
+\begin{equation}
+  \nu_\sigma = -\Big(a_\sigma + \frac{3n}{2}\Big),
+  \label{eq:gibbs-sigma-nu}
+\end{equation}
+and
+\begin{align}
+  c(\gamma)
+  &= 2b_\sigma
+     + 2\sum_{i=1}^n v_i
+     + \sum_{i=1}^n \frac{t_i(\gamma)^2}{B(\gamma)\,v_i},
+  \label{eq:gibbs-sigma-c}\\
+  d(\gamma)
+  &= \sum_{i=1}^n \frac{D(\gamma)^2}{B(\gamma)}\frac{s_i^2}{v_i}
+   = \sum_{i=1}^n \frac{C(\gamma)^2\gamma^2}{B(\gamma)}\frac{s_i^2}{v_i},
+  \label{eq:gibbs-sigma-d}
+\end{align}
+with
+$t_i(\gamma)=y_i-\bm{x}_i^\top\bm{\beta}-A(\gamma)v_i$ and
+$D(\gamma)=C(\gamma)|\gamma|$.
+
+\subsection{Full conditional for $\gamma$ (no closed form)}
+
+Condition on $(\bm{\beta},\sigma,\bm{v},\bm{s},\bm{y})$.
+Up to a proportionality constant, the $\gamma$-kernel is
+\begin{equation}
+  p(\gamma\mid\sigma,\bm{\beta},\bm{v},\bm{s},\bm{y})
+  \ \propto\
+  \pi(\gamma)\,\mathbbm{1}(L<\gamma<U)\,[B(\gamma)]^{-n/2}\,
+  \exp\!\left\{
+    \sum_{i=1}^n \frac{D(\gamma)}{B(\gamma)}\frac{s_i\,t_i(\gamma)}{v_i}
+    -\frac{1}{2\sigma}\sum_{i=1}^n\frac{t_i(\gamma)^2}{B(\gamma)\,v_i}
+    -\frac{\sigma}{2}\sum_{i=1}^n\frac{D(\gamma)^2}{B(\gamma)}\frac{s_i^2}{v_i}
+  \right\}.
+  \label{eq:gibbs-gamma-kernel}
+\end{equation}
+This conditional is non-standard because $\gamma$ enters nonlinearly through
+$A(\gamma)$, $B(\gamma)$, $C(\gamma)$ and $D(\gamma)=C(\gamma)|\gamma|$.
+Hence $\gamma$ is updated via Metropolis--Hastings (or slice sampling).
+
+\paragraph{Remark (joint conditional of $(\sigma,\gamma)$).}
+Combining \eqref{eq:gibbs-sigma-gig} and \eqref{eq:gibbs-gamma-kernel}, the
+joint kernel $p(\sigma,\gamma\mid\bm{\beta},\bm{v},\bm{s},\bm{y})$ equals
+\[
+  \pi(\gamma)\mathbbm{1}(L<\gamma<U)\,[B(\gamma)]^{-n/2}\,
+  \sigma^{-(a_\sigma+1+3n/2)}\,
+  \exp\!\left\{-\frac{1}{2}\Big(\frac{c(\gamma)}{\sigma}+d(\gamma)\sigma\Big)\right\}
+  \times
+  \exp\!\left\{\sum_{i=1}^n \frac{D(\gamma)}{B(\gamma)}\frac{s_i\,t_i(\gamma)}{v_i}\right\}.
+\]
+The last exponential depends on $\gamma$ but not on $\sigma$.
+
+\section{Metropolis-within-Gibbs MCMC Algorithm}
+\label{sec:mcmc}
+
+We construct a sampler targeting the full posterior
+$p(\bm{\beta},\sigma,\gamma,\bm{v},\bm{s}\mid\bm{y})$.
+
+\subsection{Metropolis step for $\gamma$ in unconstrained coordinates}
+
+Let $\gamma=h(\xi)=L+(U-L)s(\xi)$ with $s(\xi)=(1+e^{-\xi})^{-1}$, so $\xi\in\R$.
+Define the (unnormalized) log-kernel in $\gamma$ from
+\eqref{eq:gibbs-gamma-kernel}:
+\[
+  \ell(\gamma)
+  := \log\pi(\gamma) - \frac{n}{2}\log B(\gamma)
+     + \sum_{i=1}^n \frac{D(\gamma)}{B(\gamma)}\frac{s_i\,t_i(\gamma)}{v_i}
+     -\frac{1}{2\sigma}\sum_{i=1}^n\frac{t_i(\gamma)^2}{B(\gamma)\,v_i}
+     -\frac{\sigma}{2}\sum_{i=1}^n\frac{D(\gamma)^2}{B(\gamma)}\frac{s_i^2}{v_i},
+\]
+valid for $\gamma\in(L,U)$.
+The corresponding target in $\xi$ is
+\[
+  \tilde{\ell}(\xi) := \ell(h(\xi)) + \log h'(\xi),
+\]
+where the Jacobian term $\log h'(\xi)$ is required because the MH proposal
+is performed in $\xi$.
+
+With a symmetric random-walk proposal
+$\xi'=\xi+\varepsilon$, $\varepsilon\sim\N(0,\tau_\xi^2)$, accept with probability
+\begin{equation}
+  \alpha = \min\left\{1,\ \exp\big(\tilde{\ell}(\xi')-\tilde{\ell}(\xi)\big)\right\}.
+  \label{eq:mh-accept}
+\end{equation}
+
+\subsection{Full sampler}
+
+Given current state $(\bm{\beta},\sigma,\gamma,\bm{v},\bm{s})$, one iteration proceeds:
+
+\begin{enumerate}[(1)]
+  \item Sample $\bm{\beta}$ from the Gaussian full conditional
+        \eqref{eq:gibbs-beta-cov}--\eqref{eq:gibbs-beta-mean}.
+
+  \item For each $i=1,\dots,n$, sample $s_i$ from the truncated normal full conditional
+        \eqref{eq:gibbs-si-tn} with coefficients \eqref{eq:gibbs-si-ab}.
+
+  \item For each $i=1,\dots,n$, sample $v_i$ from the GIG full conditional
+        \eqref{eq:gibbs-vi-gig}--\eqref{eq:gibbs-vi-ab}.
+
+  \item Sample $\sigma$ from the GIG full conditional
+        \eqref{eq:gibbs-sigma-gig} with parameters
+        \eqref{eq:gibbs-sigma-nu}--\eqref{eq:gibbs-sigma-d}.
+
+  \item Update $\gamma$ via Metropolis--Hastings in $\xi$ using \eqref{eq:mh-accept}.
+\end{enumerate}
+
+\paragraph{Implementation note.}
+Sampling $\GIG(\nu,a,b)$ can be done using standard routines (e.g.\ in R, packages
+that implement \texttt{rgig}).
+If a library parameterizes GIG as $\GIG(\lambda,\chi,\psi)$ with density
+$x^{\lambda-1}\exp\{-\tfrac12(\chi/x+\psi x)\}$, then identify
+$\lambda=\nu$, $\chi=a$, $\psi=b$.
+
+\section{Consistency Check: Gibbs Conditionals to VB Factors}
+\label{sec:vb-vs-gibbs}
+
+The conjugate VB updates should match the functional form of the full
+conditionals in Section~\ref{sec:gibbs-full-conditionals}, with parameters
+obtained by replacing conditioning values by expectations under the other
+variational factors.
+
+\subsection{Conjugate blocks}
+
+\paragraph{$q_\beta(\bm{\beta})$.}
+From \eqref{eq:gibbs-beta-cov}--\eqref{eq:gibbs-beta-mean}, the conditional is Gaussian with
+weights $w_i=(\sigma B v_i)^{-1}$ and pseudo-responses
+$y_i^\star=y_i-\sigma D s_i - A v_i$.
+Under mean-field, $q_\beta$ is Gaussian with the same structure, replacing
+$w_i$ and $w_i y_i^\star$ by their expectations under
+$q_{\sigma,\gamma}q_{v_i}q_{s_i}$ (as done via $\kappa_i$ and $\eta_i$).
+
+\paragraph{$q_{s_i}(s_i)$.}
+From \eqref{eq:gibbs-si-tn}, the conditional is a truncated normal with
+coefficients $a_i=1+\sigma D^2/(B v_i)$ and $b_i=(D/(B v_i))\,t_i$.
+The VB update uses
+\[
+  a_i^{\text{VB}} = 1 + \E\!\left[\sigma\frac{D(\gamma)^2}{B(\gamma)v_i}\right],
+  \qquad
+  b_i^{\text{VB}} = \E\!\left[\frac{D(\gamma)}{B(\gamma)v_i}\,t_i\right],
+\]
+which has the same functional form.
+
+\paragraph{$q_{v_i}(v_i)$.}
+From \eqref{eq:gibbs-vi-gig}--\eqref{eq:gibbs-vi-ab}, the conditional is GIG with
+$a_i^{(v)}=r_i^2/(\sigma B)$ and $b_i^{(v)}=A^2/(\sigma B)+2/\sigma$.
+The VB update matches this by taking expectations of $a_i^{(v)}$ and $b_i^{(v)}$
+under $q_\beta q_{s_i} q_{\sigma,\gamma}$.
+
+\subsection{Non-conjugate block $q_{\sigma,\gamma}$}
+
+From the joint conditional kernel in
+Section~\ref{sec:gibbs-full-conditionals}, the log-kernel for
+$(\sigma,\gamma)$ contains, in addition to the GIG-in-$\sigma$ terms, the
+$\gamma$-only term
+\[
+  E(\gamma)
+  := \sum_{i=1}^n \frac{D(\gamma)}{B(\gamma)}\frac{s_i\,t_i(\gamma)}{v_i},
+  \qquad t_i(\gamma)=y_i-\bm{x}_i^\top\bm{\beta}-A(\gamma)v_i.
+\]
+Therefore, the mean-field update
+\[
+  \log q_{\sigma,\gamma}^\star(\sigma,\gamma)=
+  \E_{q_\beta\prod_i q_{v_i}q_{s_i}}[\log p(\bm{\theta},\bm{y})]+\text{const}
+\]
+must retain the expected version
+$\bar{E}(\gamma)=\E[E(\gamma)]$ as part of
+\eqref{eq:vb-sigmagamma-log}.
+Under mean-field independence, one convenient closed form is
+\[
+  \bar{E}(\gamma)
+  =
+  \frac{D(\gamma)}{B(\gamma)}
+  \sum_{i=1}^n
+  \left[
+    m_{s_i}\,m_{v_i}^{(-1)}\big(y_i-\bm{x}_i^\top\bm{m}_\beta\big)
+    - A(\gamma)\,m_{s_i}
+  \right],
+\]
+with $m_{s_i}=\E[s_i]$ and $m_{v_i}^{(-1)}=\E[1/v_i]$.
+This is the term denoted $\bar{e}(\gamma)$ in the main derivation below.
+
+Once this term is included in \eqref{eq:vb-sigmagamma-log}, the Laplace
+objective in Section~\ref{sec:LD-sigmagamma} includes
+$\bar{e}(h(\xi))$ (no $\rho$-dependence), and the $\xi$-derivatives include
+$\partial \bar{e}(\gamma)/\partial\gamma$ via the chain rule.
 
 
 \section{Mean-Field Variational Approximation}
@@ -570,7 +904,8 @@ After taking expectations and some algebra (mirroring the Gibbs full conditional
   -\frac{n}{2}\log B(\gamma)
   -\big(a_\sigma+1+\tfrac{3n}{2}\big)\log\sigma
   -\frac{1}{2}\left(\frac{\bar{c}(\gamma)}{\sigma}
-                    + \bar{d}(\gamma)\sigma\right),
+                    + \bar{d}(\gamma)\sigma\right)
+  + \bar{e}(\gamma),
   \label{eq:vb-sigmagamma-log}
 \end{equation}
 for $\sigma>0$ and $\gamma \in (L,U)$, where
@@ -587,7 +922,19 @@ for $\sigma>0$ and $\gamma \in (L,U)$, where
   \bar{d}(\gamma)
   &= \sum_{i=1}^n \frac{(C(\gamma)\gamma)^2}{B(\gamma)}
      \E\Bigg[\frac{s_i^2}{v_i}\Bigg].
-  \label{eq:dbar}
+  \label{eq:dbar} \\[3pt]
+  \bar{e}(\gamma)
+  &= \sum_{i=1}^n \frac{C(\gamma)|\gamma|}{B(\gamma)}
+     \E\Bigg[
+       \frac{s_i\big(y_i - \bm{x}_i^\top\bm{\beta} - A(\gamma)v_i\big)}{v_i}
+     \Bigg] \nonumber \\
+  &= \frac{C(\gamma)|\gamma|}{B(\gamma)}
+     \sum_{i=1}^n
+     \left[
+       m_{s_i}\,m_{v_i}^{(-1)}\big(y_i-\bm{x}_i^\top\bm{m}_\beta\big)
+       - A(\gamma)\,m_{s_i}
+     \right].
+  \label{eq:ebar}
 \end{align}
 Here, the expectations are under $q_\beta q_{v_i}q_{s_i}$ and are computable since those factors are in closed form.
 
@@ -598,8 +945,11 @@ Thus, the joint variational factor is
   \pi(\gamma)\,\mathbbm{1}(L<\gamma<U)\,
   \big[B(\gamma)\big]^{-n/2}\,
   \sigma^{-(a_\sigma+1+3n/2)}\,
-  \exp\!\left\{-\frac{1}{2}\Big(\frac{\bar{c}(\gamma)}{\sigma}
-                                + \bar{d}(\gamma)\sigma\Big)\right\}.
+  \exp\!\left\{
+    -\frac{1}{2}\Big(\frac{\bar{c}(\gamma)}{\sigma}
+                     + \bar{d}(\gamma)\sigma\Big)
+    + \bar{e}(\gamma)
+  \right\}.
   \label{eq:vb-sigmagamma-kernel}
 \end{equation}
 
@@ -612,7 +962,12 @@ For fixed $\gamma$, the conditional kernel in $\sigma$ in
   \quad
   \nu = -(a_\sigma + \tfrac{3}{2}n).
 \]
-However, as a joint function of $(\sigma,\gamma)$, $q_{\sigma,\gamma}$ is \emph{not} in a standard parametric family because of the nontrivial dependence on $\gamma$ through $B(\gamma)$, $\bar{c}(\gamma)$, and $\bar{d}(\gamma)$, and through the prior $\pi(\gamma)$.
+The additional term $\bar{e}(\gamma)$ is $\gamma$-only and therefore does not
+affect this conditional-in-$\sigma$ GIG form.
+However, as a joint function of $(\sigma,\gamma)$, $q_{\sigma,\gamma}$ is
+\emph{not} in a standard parametric family because of the nontrivial
+dependence on $\gamma$ through $B(\gamma)$, $\bar{c}(\gamma)$, $\bar{d}(\gamma)$
+and $\bar{e}(\gamma)$, and through the prior $\pi(\gamma)$.
 Therefore, in mean-field VB we can only write $q_{\sigma,\gamma}$ \emph{up to proportionality} as in \eqref{eq:vb-sigmagamma-kernel} and we approximate this non-conjugate factor via a Laplace--Delta scheme, described next in Section~\ref{sec:LD-sigmagamma}.
 
 \subsection{Laplace--Delta Approximation for $q_{\sigma,\gamma}(\sigma,\gamma)$}
@@ -664,6 +1019,7 @@ From \eqref{eq:vb-sigmagamma-log}, the unnormalized log-variational factor for $
   - \alpha \log\sigma
   - \frac{1}{2}\left(\frac{\bar{c}(\gamma)}{\sigma}
                    + \bar{d}(\gamma)\sigma\right)
+  + \bar{e}(\gamma)
   + \text{const},
 \end{align*}
 for $\sigma>0$ and $\gamma\in(L,U)$.
@@ -683,15 +1039,18 @@ i.e.
   - (\alpha-1)\rho
   - \frac{1}{2}\Big(\bar{c}(\gamma)e^{-\rho}
                    + \bar{d}(\gamma)e^{\rho}\Big)
+  + \bar{e}(\gamma)
   + \log h'(\xi)
   + \text{const},
   \label{eq:f-rho-xi}
 \end{equation}
 with the shorthand $\gamma = h(\xi)$.
 
-\subsubsection*{Rewriting $\bar{c}(\gamma)$ and $\bar{d}(\gamma)$}
+\subsubsection*{Rewriting $\bar{c}(\gamma)$, $\bar{d}(\gamma)$ and $\bar{e}(\gamma)$}
 
-For later derivatives it is useful to rewrite $\bar{c}(\gamma)$ and $\bar{d}(\gamma)$ in terms of quantities that depend only on the conjugate variational factors.
+For later derivatives it is useful to rewrite
+$\bar{c}(\gamma)$, $\bar{d}(\gamma)$ and $\bar{e}(\gamma)$ in terms of
+quantities that depend only on the conjugate variational factors.
 
 For each $i=1,\dots,n$, define the constants
 \[
@@ -707,6 +1066,11 @@ For each $i=1,\dots,n$, define the constants
 and
 \[
   H_i := \E\Big[\tfrac{s_i^2}{v_i}\Big], \qquad
+  J_i := m_{s_i}m_{v_i}^{(-1)}\big(y_i-\bm{x}_i^\top\bm{m}_\beta\big), \qquad
+  S_s := \sum_{i=1}^n m_{s_i},
+\]
+and
+\[
   C_0 := 2b_\sigma + 2\sum_{i=1}^n m_{v_i},
 \]
 where expectations are with respect to the current factors $q_\beta$, $q_{v_i}$ and $q_{s_i}$, and $m_{v_i}=\E[v_i]$.
@@ -726,7 +1090,11 @@ we obtain the equivalent representations
   \label{eq:cbar-expanded} \\[4pt]
   \bar{d}(\gamma)
   &= \sum_{i=1}^n H_i\,\frac{\big(C(\gamma)\gamma\big)^2}{B(\gamma)}.
-  \label{eq:dbar-expanded}
+  \label{eq:dbar-expanded} \\[4pt]
+  \bar{e}(\gamma)
+  &= \frac{C(\gamma)|\gamma|}{B(\gamma)}
+     \sum_{i=1}^n \Big(J_i - A(\gamma)m_{s_i}\Big).
+  \label{eq:ebar-expanded}
 \end{align}
 
 \subsubsection*{Gradient and Hessian in transformed space}
@@ -751,7 +1119,8 @@ For derivatives with respect to $\xi$, it is convenient to define
   := \log\pi(\gamma)
      - \frac{n}{2}\log B(\gamma)
      - \frac{1}{2}\Big(\bar{c}(\gamma)e^{-\rho}
-                      + \bar{d}(\gamma)e^{\rho}\Big),
+                      + \bar{d}(\gamma)e^{\rho}\Big)
+     + \bar{e}(\gamma),
   \label{eq:D-gamma-rho}
 \end{equation}
 so that
@@ -774,7 +1143,8 @@ where
   = \frac{\pi'(\gamma)}{\pi(\gamma)}
     - \frac{n}{2}\frac{B'(\gamma)}{B(\gamma)}
     - \frac{1}{2}\big(\bar{c}'(\gamma)e^{-\rho}
-                     + \bar{d}'(\gamma)e^{\rho}\big).
+                     + \bar{d}'(\gamma)e^{\rho}\big)
+    + \bar{e}'(\gamma).
   \label{eq:D-prime}
 \end{equation}
 Here primes denote derivatives with respect to $\gamma$.
@@ -807,7 +1177,30 @@ we obtain
   &= \sum_{i=1}^n H_i\,Q'(\gamma).
   \label{eq:dbar-prime}
 \end{align}
-The derivatives $A'(\gamma)$, $B'(\gamma)$ and $C'(\gamma)$ are obtained via the chain rule from $p(\gamma)$, as detailed below.
+Next, let
+\[
+  \Delta(\gamma) := C(\gamma)|\gamma|,\qquad
+  R_s(\gamma) := \sum_{i=1}^n \Big(J_i - A(\gamma)m_{s_i}\Big),
+\]
+so $\bar{e}(\gamma) = \Delta(\gamma)R_s(\gamma)/B(\gamma)$.
+For $\gamma\neq 0$,
+\[
+  \Delta'(\gamma)
+  = C'(\gamma)|\gamma| + C(\gamma)\,\mathrm{sign}(\gamma).
+\]
+Therefore,
+\begin{equation}
+  \bar{e}'(\gamma)
+  =
+  \left\{
+    \frac{\Delta'(\gamma)}{B(\gamma)}
+    - \frac{\Delta(\gamma)B'(\gamma)}{B(\gamma)^2}
+  \right\}R_s(\gamma)
+  - \frac{\Delta(\gamma)}{B(\gamma)}A'(\gamma)S_s.
+  \label{eq:ebar-prime}
+\end{equation}
+The derivatives $A'(\gamma)$, $B'(\gamma)$ and $C'(\gamma)$ are obtained via
+the chain rule from $p(\gamma)$, as detailed below.
 
 The mixed second derivative is
 \begin{equation}
@@ -816,7 +1209,7 @@ The mixed second derivative is
       \bar{c}'(\gamma)e^{-\rho}
       - \bar{d}'(\gamma)e^{\rho}
     \Big),
-  \label{eq:f-rho-xi}
+  \label{eq:f-rho-xi-mixed}
 \end{equation}
 while the pure second derivative in $\xi$ can be written in the generic form
 \begin{equation}
@@ -826,7 +1219,9 @@ while the pure second derivative in $\xi$ can be written in the generic form
     + \frac{h'''(\xi)h'(\xi) - \big(h''(\xi)\big)^2}{\big(h'(\xi)\big)^2},
   \label{eq:f-xi-xi}
 \end{equation}
-where $D''(\gamma;\rho)=\partial^2 D/\partial\gamma^2$ involves $\pi''(\gamma)$, $B''(\gamma)$ and second derivatives of $\bar{c}(\gamma)$ and $\bar{d}(\gamma)$.
+where $D''(\gamma;\rho)=\partial^2 D/\partial\gamma^2$ involves
+$\pi''(\gamma)$, $B''(\gamma)$ and second derivatives of
+$\bar{c}(\gamma)$, $\bar{d}(\gamma)$ and $\bar{e}(\gamma)$.
 In practice, $D''(\gamma;\rho)$ can be evaluated either analytically by differentiating \eqref{eq:D-prime} or numerically.
 
 For the logistic mapping $h(\xi)$ one has
@@ -905,12 +1300,12 @@ and, on each side of $0$ where the indicator $\mathbbm{1}\{\gamma>0\}$ is consta
 
 \subsubsection*{Laplace and Delta steps}
 
-At a given CAVI iteration, treat all quantities involving $q_\beta$, $q_{v_i}$ and $q_{s_i}$ (such as $K_{i0},K_{i1},K_{i2},H_i$ and the moments of $v_i$ and $s_i$) as fixed.
+At a given CAVI iteration, treat all quantities involving $q_\beta$, $q_{v_i}$ and $q_{s_i}$ (such as $K_{i0},K_{i1},K_{i2},H_i,J_i,S_s$ and the moments of $v_i$ and $s_i$) as fixed.
 
 \begin{enumerate}[(i)]
   \item \emph{Laplace step in $(\rho,\xi)$.}
   Use $f(\rho,\xi)$ in \eqref{eq:f-rho-xi} and its gradient and Hessian from
-  \eqref{eq:f-rho-derivs}, \eqref{eq:f-xi-first}, \eqref{eq:f-rho-xi}, \eqref{eq:f-xi-xi} to run Newton iterations
+  \eqref{eq:f-rho-derivs}, \eqref{eq:f-xi-first}, \eqref{eq:f-rho-xi-mixed}, \eqref{eq:f-xi-xi} to run Newton iterations
   \[
     \bm{\eta}^{(k+1)}
     = \bm{\eta}^{(k)} - \big[\nabla^2 f(\bm{\eta}^{(k)})\big]^{-1}
@@ -1076,8 +1471,9 @@ we obtain a fully explicit expression for $\mathcal{L}_{\text{lik}}(q)$ in terms
 $\bm{m}_\beta$, $\bm{\Sigma}_\beta$, $\{m_{s_i},m_{s_i}^{(2)}\}$,
 $\{m_{v_i},m_{v_i}^{(-1)}\}$ and Delta-approximated moments of $(\sigma,\gamma)$.
 In practice it is convenient to reuse the intermediate quantities
-$K_{i0},K_{i1},K_{i2},H_i$ and the functions $\bar{c}(\gamma)$, $\bar{d}(\gamma)$
-introduced in~\eqref{eq:cbar-expanded}--\eqref{eq:dbar-expanded} for the
+$K_{i0},K_{i1},K_{i2},H_i,J_i,S_s$ and the functions
+$\bar{c}(\gamma)$, $\bar{d}(\gamma)$, $\bar{e}(\gamma)$ introduced in
+\eqref{eq:cbar-expanded}--\eqref{eq:ebar-expanded} for the
 $q_{\sigma,\gamma}$ update.
 
 \subsection{Prior contribution}
@@ -1364,14 +1760,14 @@ Let $\bm{\lambda}$ denote the collection of variational parameters:
     Update $m_{v_i} = \E[v_i]$, $m_{v_i}^{(-1)} = \E[1/v_i]$ via GIG moment formulas.
 
     \item \textbf{Update $q_{\sigma,\gamma}$ (Laplace--Delta).}  
-    Compute $\bar{c}(\gamma)$ and $\bar{d}(\gamma)$ in
-    \eqref{eq:cbar}--\eqref{eq:dbar}, together with the expanded forms
-    \eqref{eq:cbar-expanded}--\eqref{eq:dbar-expanded} and their derivatives
-    \eqref{eq:cbar-prime}--\eqref{eq:dbar-prime}, using expectations under
+    Compute $\bar{c}(\gamma)$, $\bar{d}(\gamma)$ and $\bar{e}(\gamma)$ in
+    \eqref{eq:cbar}--\eqref{eq:ebar}, together with the expanded forms
+    \eqref{eq:cbar-expanded}--\eqref{eq:ebar-expanded} and their derivatives
+    \eqref{eq:cbar-prime}--\eqref{eq:ebar-prime}, using expectations under
     $q_\beta\prod_i q_{v_i}q_{s_i}$.  
     Form the transformed log-target $f(\rho,\xi)$ in
     \eqref{eq:f-rho-xi}, compute its gradient and Hessian using
-    \eqref{eq:f-rho-derivs}, \eqref{eq:f-xi-first}, \eqref{eq:f-rho-xi} and
+    \eqref{eq:f-rho-derivs}, \eqref{eq:f-xi-first}, \eqref{eq:f-rho-xi-mixed} and
     \eqref{eq:f-xi-xi}, and run Newton iterations to obtain the mode
     $\hat{\bm{\eta}}=(\hat{\rho},\hat{\xi})^\top$ and covariance
     $\bm{\Sigma}_\eta = -[\nabla^2 f(\hat{\bm{\eta}})]^{-1}$.
